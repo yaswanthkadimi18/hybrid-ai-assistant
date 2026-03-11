@@ -2,11 +2,22 @@
 @tailwind components;
 @tailwind utilities;
 
-body {
-  @apply bg-gray-950 text-white;
+@layer base {
+  body {
+    @apply bg-gradient-to-br from-anvi-dark to-anvi-light text-gray-100;
+  }
 }
 
-code {
-  font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New',
-    monospace;
+@layer components {
+  .glass-card {
+    @apply backdrop-blur-lg bg-white/5 border border-white/10 shadow-xl;
+  }
+
+  .neon-border {
+    @apply border border-anvi-accent shadow-[0_0_15px_rgba(0, 212, 255, 0.3)];
+  }
+
+  .voice-wave {
+    @apply h-1 bg-anvi-accent rounded-full animate-pulse;
+  }
 }
