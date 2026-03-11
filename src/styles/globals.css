@@ -1,0 +1,199 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+    :root {
+        --color-black: #000000;
+        --color-dark: #0a0a0a;
+        --color-purple: #6b2dff;
+        --color-purple-glow: rgba(107, 45, 255, 0.4);
+    }
+
+    body {
+        @apply bg-gradient-to-br from-[#000000] via-[#0a0a0a] to-[#121212] text-gray-300;
+        font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+
+    /* Custom dark scrollbar with purple accent */
+    ::-webkit-scrollbar {
+        width: 8px;
+        height: 8px;
+    }
+
+    ::-webkit-scrollbar-track {
+        @apply bg-[#121212];
+    }
+
+    ::-webkit-scrollbar-thumb {
+        @apply bg-[#6b2dff] rounded-full;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+        @apply bg-[#8b5cf6];
+    }
+}
+
+@layer components {
+
+    /* Dark Glass Card Effect */
+    .glass-card {
+        background: rgba(18, 18, 18, 0.8);
+        backdrop-filter: blur(10px);
+        border: 1px solid rgba(107, 45, 255, 0.2);
+        box-shadow: 0 8px 32px 0 rgba(107, 45, 255, 0.2);
+    }
+
+    /* Purple Neon Border */
+    .purple-border {
+        border: 1px solid rgba(107, 45, 255, 0.5);
+        box-shadow: 0 0 20px rgba(107, 45, 255, 0.3);
+    }
+
+    /* Container */
+    .anvi-container {
+        @apply max-w-7xl mx-auto px-4 sm:px-6 lg:px-8;
+    }
+
+    /* Page Header - Purple gradient text */
+    .page-header {
+        @apply text-4xl font-bold bg-gradient-to-r from-[#6b2dff] to-[#8b5cf6] bg-clip-text text-transparent;
+    }
+
+    /* Section Title */
+    .section-title {
+        @apply text-2xl font-semibold text-gray-300 border-l-4 border-[#6b2dff] pl-4;
+    }
+
+    /* Input Field - Dark theme */
+    .anvi-input {
+        @apply w-full px-4 py-3 bg-[#1e1e1e] border border-[#2d2d2d] rounded-lg focus:outline-none focus:border-[#6b2dff] focus:shadow-[0_0_15px_rgba(107, 45, 255, 0.3)] transition-all duration-200 text-gray-200 placeholder-gray-600;
+    }
+
+    /* Button Variants */
+    .btn-primary {
+        @apply px-6 py-3 bg-[#6b2dff] text-white rounded-lg font-semibold hover:bg-[#8b5cf6] transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed shadow-[0_0_20px_rgba(107, 45, 255, 0.3)];
+    }
+
+    .btn-secondary {
+        @apply px-6 py-3 bg-[#1e1e1e] text-gray-300 rounded-lg font-semibold hover:bg-[#2d2d2d] transition-all duration-200 border border-[#2d2d2d];
+    }
+
+    .btn-outline {
+        @apply px-6 py-3 bg-transparent text-[#6b2dff] rounded-lg font-semibold hover:bg-[#6b2dff]/10 transition-all duration-200 border border-[#6b2dff]/30;
+    }
+
+    /* Status Badges */
+    .badge-success {
+        @apply px-3 py-1 bg-green-500/10 text-green-400 rounded-full text-sm border border-green-500/30;
+    }
+
+    .badge-warning {
+        @apply px-3 py-1 bg-yellow-500/10 text-yellow-400 rounded-full text-sm border border-yellow-500/30;
+    }
+
+    .badge-error {
+        @apply px-3 py-1 bg-red-500/10 text-red-400 rounded-full text-sm border border-red-500/30;
+    }
+
+    .badge-info {
+        @apply px-3 py-1 bg-[#6b2dff]/10 text-[#6b2dff] rounded-full text-sm border border-[#6b2dff]/30;
+    }
+}
+
+@layer utilities {
+    @keyframes purple-pulse {
+
+        0%,
+        100% {
+            box-shadow: 0 0 20px rgba(107, 45, 255, 0.3);
+        }
+
+        50% {
+            box-shadow: 0 0 40px rgba(107, 45, 255, 0.6);
+        }
+    }
+
+    @keyframes slideIn {
+        from {
+            transform: translateX(100%);
+            opacity: 0;
+        }
+
+        to {
+            transform: translateX(0);
+            opacity: 1;
+        }
+    }
+
+    .animate-purple-pulse {
+        animation: purple-pulse 2s ease-in-out infinite;
+    }
+
+    .animate-slideIn {
+        animation: slideIn 0.3s ease-out;
+    }
+}
+
+/* Fix for autofill background colors - placed at root level for maximum specificity */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+input:-webkit-autofill:active {
+    -webkit-box-shadow: 0 0 0px 1000px #1e1e1e inset !important;
+    -webkit-text-fill-color: #e5e7eb !important;
+    caret-color: #e5e7eb !important;
+    background-color: #1e1e1e !important;
+    background: #1e1e1e !important;
+    transition: background-color 5000s ease-in-out 0s;
+    border-radius: 0.5rem;
+    border: 1px solid #2d2d2d;
+}
+
+/* Target all possible autofill states */
+input:autofill,
+input:autofill:hover,
+input:autofill:focus,
+input:autofill:active {
+    background-color: #1e1e1e !important;
+    color: #e5e7eb !important;
+    -webkit-text-fill-color: #e5e7eb !important;
+    box-shadow: 0 0 0px 1000px #1e1e1e inset !important;
+}
+
+/* Specific fix for Chrome/Safari */
+input[data-com-onepassword-filled] {
+    background-color: #1e1e1e !important;
+    -webkit-box-shadow: 0 0 0px 1000px #1e1e1e inset !important;
+}
+
+/* Fix for password managers */
+input[data-lastpass-filled] {
+    background-color: #1e1e1e !important;
+    -webkit-box-shadow: 0 0 0px 1000px #1e1e1e inset !important;
+}
+
+/* Custom scrollbar - thin and subtle */
+.custom-scrollbar::-webkit-scrollbar {
+    width: 4px;
+    height: 4px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+    background: rgba(107, 45, 255, 0.3);
+    border-radius: 20px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+    background: rgba(107, 45, 255, 0.5);
+}
+
+/* For Firefox */
+.custom-scrollbar {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(107, 45, 255, 0.3) transparent;
+}
