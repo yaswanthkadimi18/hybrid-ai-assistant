@@ -10,6 +10,7 @@ require('dotenv').config();
 const authRoutes = require('./routes/authRoutes');
 const voiceRoutes = require('./routes/voiceRoutes');
 const aiRoutes = require('./routes/aiRoutes');
+const healthRoutes = require('./routes/healthRoutes');
 
 const app = express();
 
@@ -43,6 +44,7 @@ mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/anvi')
 app.use('/api/auth', authRoutes);
 app.use('/api/voice', voiceRoutes);
 app.use('/api/ai', aiRoutes);
+app.use('/api', healthRoutes);
 
 // Error handling middleware
 app.use((err, req, res, next) => {

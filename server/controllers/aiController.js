@@ -1,70 +1,66 @@
-const Conversation = require('../models/Conversation');
 const aiService = require('../services/aiService');
-const offlineService = require('../services/offlineService');
+const Conversation = require('../models/Conversation');
 
 // Process chat message
 exports.processChat = async (req, res) => {
     try {
-        const { message, mode = 'chat' } = req.body;
+        const { message, mode = 'voice' } = req.body;
         const userId = req.user._id;
 
-        // Check if it's a wake word
-        const wakeWord = req.user.preferences.wakeWord.toLowerCase();
-        const isWakeWord = message.toLowerCase().includes(wakeWord);
-
-        // Find or create conversation
-        let conversation = await Conversation.findOne({
-            userId,
-            mode,
-            endedAt: null
-        });
-
-        if (!conversation) {
-            conversation = await Conversation.create({
-                userId,
-                mode,
-                messages: []
+        if (!message) {
+            return res.status(400).json({
+                success: false,
+                message: 'Message is required'
             });
         }
 
-        // Add user message
-        conversation.messages.push({
-            role: 'user',
-            content: message
-        });
+        console.log(`📨 Processing ${mode} message from user ${userId}: "${message}"`);
 
-        // Try to process offline first for basic commands
-        const offlineResponse = await offlineService.processCommand(message, req.user);
+        // Get AI response
+        const aiResponse = await aiService.getAIResponse(message, req.user);
 
-        let aiResponse;
-        if (offlineResponse) {
-            aiResponse = offlineResponse;
-        } else {
-            // Use online AI service
-            aiResponse = await aiService.getAIResponse(message, req.user);
+        // Save to conversation history (optional)
+        try {
+            let conversation = await Conversation.findOne({
+                userId,
+                mode,
+                endedAt: null
+            });
+
+            if (!conversation) {
+                conversation = await Conversation.create({
+                    userId,
+                    mode,
+                    messages: []
+                });
+            }
+
+            conversation.messages.push({
+                role: 'user',
+                content: message
+            }, {
+                role: 'assistant',
+                content: aiResponse
+            });
+
+            await conversation.save();
+        } catch (dbError) {
+            console.error('Database error:', dbError);
+            // Continue even if saving fails
         }
-
-        // Add AI response
-        conversation.messages.push({
-            role: 'assistant',
-            content: aiResponse,
-            offline: !!offlineResponse
-        });
-
-        await conversation.save();
 
         res.json({
             success: true,
             response: aiResponse,
-            mode,
-            offline: !!offlineResponse,
-            wakeWordDetected: isWakeWord
+            mode
         });
+
     } catch (error) {
-        console.error('AI processing error:', error);
+        console.error('❌ AI processing error:', error);
         res.status(500).json({
             success: false,
-            message: 'Failed to process message'
+            message: 'Failed to process message',
+            response: "I'm having trouble connecting right now. Please try again."
         });
     }
 };

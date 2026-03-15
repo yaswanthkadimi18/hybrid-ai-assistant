@@ -1,165 +1,163 @@
-const axios = require('axios');
+const Groq = require('groq-sdk');
 
 class AIService {
     constructor() {
-        this.apiKey = process.env.AI_API_KEY;
-        this.model = process.env.GEMINI_MODEL || 'gemini-pro';
-        this.apiUrl = 'https://generativelanguage.googleapis.com/v1beta/models';
+        this.apiKey = process.env.GROQ_API_KEY;
+        this.provider = process.env.AI_PROVIDER || 'groq';
+        this.currentModel = null;
+        this.initialized = false;
+        this.initPromise = null;
+
+        // Try different models in order of preference
+        this.modelCandidates = [
+            process.env.GROQ_MODEL,
+            'llama-3.1-8b-instant',
+            'llama-3.3-70b-versatile',
+            'mixtral-8x7b-32768',
+            'gemma2-9b-it'
+        ].filter(Boolean);
+
+        if (!this.apiKey) {
+            console.warn('⚠️ GROQ_API_KEY not found. Using offline mode only.');
+            this.initialized = true;
+        } else {
+            this.groq = new Groq({ apiKey: this.apiKey });
+            // Start initialization immediately
+            this.initPromise = this.initializeModel();
+        }
+    }
+
+    async initializeModel() {
+        if (this.initialized) return;
+
+        console.log('🔍 Initializing AI service...');
+
+        for (const model of this.modelCandidates) {
+            try {
+                console.log(`Testing model: ${model}...`);
+                const completion = await this.groq.chat.completions.create({
+                    messages: [
+                        { role: "user", content: "test" }
+                    ],
+                    model: model,
+                    max_tokens: 5
+                });
+
+                if (completion.choices[0]?.message?.content) {
+                    this.currentModel = model;
+                    this.initialized = true;
+                    console.log(`✅ Using model: ${model}`);
+                    return;
+                }
+            } catch (error) {
+                console.log(`❌ Model ${model} not available: ${error.message}`);
+            }
+        }
+
+        console.warn('⚠️ No working models found. Will use offline mode.');
+        this.initialized = true; // Mark as initialized even if no model found
+    }
+
+    async waitForInitialization(timeout = 5000) {
+        if (this.initialized) return true;
+
+        if (!this.initPromise) return false;
+
+        try {
+            await Promise.race([
+                this.initPromise,
+                new Promise((_, reject) =>
+                    setTimeout(() => reject(new Error('Initialization timeout')), timeout)
+                )
+            ]);
+            return true;
+        } catch (error) {
+            console.error('Initialization failed:', error.message);
+            return false;
+        }
     }
 
     async getAIResponse(message, user) {
+        // Wait for initialization with timeout
+        const ready = await this.waitForInitialization(3000);
+
+        if (!ready || !this.currentModel) {
+            console.log('📴 AI not ready, using offline mode');
+            return this.getOfflineResponse(message);
+        }
+
         try {
-            if (!this.apiKey) {
-                console.log('No API key found, using fallback response');
-                return {
-                    success: true,
-                    response: this.getFallbackResponse(message),
-                    mode: 'chat',
-                    offline: true
-                };
-            }
+            console.log(`🌐 Using Groq model: ${this.currentModel}`);
+            console.log(`👤 Message: "${message}"`);
 
-            console.log(`Using Gemini model: ${this.model}`);
-            console.log(`Message from ${user.name}: ${message}`);
+            const userName = user?.name || 'there';
 
-            // Construct the API URL with the specific model
-            const url = `${this.apiUrl}/${this.model}:generateContent?key=${this.apiKey}`;
-
-            const response = await axios.post(
-                url,
-                {
-                    contents: [{
-                        parts: [{
-                            text: `You are ANVI (Artificial Neural Voice Interface), a friendly AI assistant like JARVIS from Iron Man. 
-                            You're helping ${user.name || 'a user'}. Be helpful, concise, and friendly. Use a warm, professional tone.
-                            
-                            User: ${message}`
-                        }]
-                    }],
-                    generationConfig: {
-                        temperature: 0.7,
-                        maxOutputTokens: 150,
-                        topP: 0.8,
-                        topK: 40
+            const completion = await this.groq.chat.completions.create({
+                messages: [
+                    {
+                        role: "system",
+                        content: `You are ANVI, a friendly voice assistant. Keep responses brief (1-2 sentences). Address user as ${userName}.`
+                    },
+                    {
+                        role: "user",
+                        content: message
                     }
-                },
-                {
-                    headers: {
-                        'Content-Type': 'application/json',
-                    }
-                }
-            );
+                ],
+                model: this.currentModel,
+                temperature: 0.7,
+                max_tokens: 100,
+            });
 
-            // Parse Gemini response
-            if (response.data &&
-                response.data.candidates &&
-                response.data.candidates[0] &&
-                response.data.candidates[0].content &&
-                response.data.candidates[0].content.parts &&
-                response.data.candidates[0].content.parts[0]) {
+            const responseText = completion.choices[0]?.message?.content;
 
-                const aiResponse = response.data.candidates[0].content.parts[0].text;
-
-                return {
-                    success: true,
-                    response: aiResponse,
-                    mode: 'chat',
-                    offline: false
-                };
-            } else {
-                console.error('Unexpected Gemini API response structure:', JSON.stringify(response.data, null, 2));
-                return {
-                    success: true,
-                    response: this.getFallbackResponse(message),
-                    mode: 'chat',
-                    offline: true
-                };
+            if (responseText) {
+                console.log(`✅ Response: "${responseText}"`);
+                return responseText;
             }
 
         } catch (error) {
-            console.error('AI API error:', error.response?.data || error.message);
-
-            // Check for specific API key error
-            if (error.response?.data?.error?.message?.includes('API key')) {
-                console.error('Invalid or expired API key');
-                return {
-                    success: true,
-                    response: "I'm having trouble connecting to my AI service. Please check the API configuration.",
-                    mode: 'chat',
-                    offline: true
-                };
-            }
-
-            return {
-                success: true,
-                response: this.getFallbackResponse(message),
-                mode: 'chat',
-                offline: true
-            };
+            console.error('❌ Groq API error:', error.message);
         }
+
+        return this.getOfflineResponse(message);
     }
 
-    getFallbackResponse(message) {
-        // Check message content for better fallback responses
+    getOfflineResponse(message) {
         const lowerMessage = message.toLowerCase();
 
-        if (lowerMessage.includes('hello') || lowerMessage.includes('hi') || lowerMessage.includes('hey')) {
-            return "Hello! I'm ANVI, your personal AI assistant. How can I help you today?";
-        }
-        if (lowerMessage.includes('how are you')) {
-            return "I'm functioning optimally, thank you for asking! How can I assist you?";
-        }
-        if (lowerMessage.includes('what can you do')) {
-            return "I can help with various tasks, answer questions, have conversations, and assist you with information. I'm connected to the internet for real-time responses when available.";
-        }
-        if (lowerMessage.includes('thank')) {
-            return "You're welcome! Is there anything else I can help with?";
-        }
-        if (lowerMessage.includes('bye') || lowerMessage.includes('goodbye')) {
-            return "Goodbye! Feel free to chat with me anytime.";
-        }
         if (lowerMessage.includes('time')) {
-            const now = new Date();
-            return `The current time is ${now.toLocaleTimeString()}.`;
+            return `The time is ${new Date().toLocaleTimeString()}.`;
         }
         if (lowerMessage.includes('date')) {
-            const now = new Date();
-            return `Today is ${now.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}.`;
+            return `Today is ${new Date().toDateString()}.`;
+        }
+        if (lowerMessage.includes('hello') || lowerMessage.includes('hi')) {
+            return "Hello! I'm ANVI. How can I help you?";
+        }
+        if (lowerMessage.includes('how are you')) {
+            return "I'm doing great! Ready to assist you.";
+        }
+        if (lowerMessage.includes('your name')) {
+            return "My name is ANVI, your voice assistant.";
+        }
+        if (lowerMessage.includes('joke')) {
+            return "Why don't scientists trust atoms? Because they make up everything!";
         }
 
-        // Default random responses
-        const responses = [
-            "I'm here to help! What would you like to know?",
-            "That's interesting! Tell me more.",
-            "I understand. How can I assist you further?",
-            "Let me think about that for a moment.",
-            "I'm processing your request. Just a moment please.",
-            "I'm here to assist you with anything you need.",
-            "How can I make your day better?",
-            "I'm listening. Please go ahead."
-        ];
-
-        return responses[Math.floor(Math.random() * responses.length)];
+        return "I'm here to help. What would you like to know?";
     }
 
-    // Method to switch models if needed
-    async setModel(modelName) {
-        const validModels = [
-            'gemini-pro',
-            'gemini-pro-vision',
-            'gemini-1.5-pro',
-            'gemini-1.5-flash',
-            'gemini-1.0-pro'
-        ];
+    isReady() {
+        return this.initialized && this.currentModel !== null;
+    }
 
-        if (validModels.includes(modelName)) {
-            this.model = modelName;
-            console.log(`Switched to model: ${modelName}`);
-            return true;
-        } else {
-            console.error(`Invalid model: ${modelName}. Using ${this.model}`);
-            return false;
-        }
+    getModelInfo() {
+        return {
+            provider: this.provider,
+            model: this.currentModel,
+            initialized: this.initialized,
+            ready: this.isReady()
+        };
     }
 }
 

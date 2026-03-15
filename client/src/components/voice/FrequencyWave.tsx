@@ -6,7 +6,7 @@ interface FrequencyWaveProps {
     isSpeaking: boolean;
     audioLevel?: number;
     confidence?: number | null;
-    mode?: 'idle' | 'listening' | 'speaking' | 'processing';
+    mode?: 'idle' | 'listening' | 'speaking' | 'processing' | 'wake-word'; // Added 'wake-word'
 }
 
 const FrequencyWave: React.FC<FrequencyWaveProps> = ({
@@ -66,6 +66,10 @@ const FrequencyWave: React.FC<FrequencyWaveProps> = ({
                     // Idle state - very subtle pulsing
                     barHeight = 20 + Math.sin(Date.now() * 0.002 + i) * 5;
                     opacity = 0.2;
+                } else if (mode === 'wake-word') {
+                    // Wake word waiting state - gentle pulsing purple
+                    barHeight = 35 + Math.sin(Date.now() * 0.003 + i * 0.3) * 15;
+                    opacity = 0.5 + Math.sin(Date.now() * 0.002 + i) * 0.2;
                 } else if (isListening) {
                     // Listening - responsive to audio level
                     barHeight = 30 + (audioLevel * 150) * (0.5 + 0.5 * Math.sin(Date.now() * 0.01 + i));
@@ -83,7 +87,12 @@ const FrequencyWave: React.FC<FrequencyWaveProps> = ({
                 // Create gradient for bar
                 const gradient = ctx.createLinearGradient(x, centerY - barHeight / 2, x, centerY + barHeight / 2);
 
-                if (isSpeaking) {
+                if (mode === 'wake-word') {
+                    // Purple/yellow gradient for wake word mode
+                    gradient.addColorStop(0, '#8b5cf6');
+                    gradient.addColorStop(0.5, '#fbbf24');
+                    gradient.addColorStop(1, '#6b2dff');
+                } else if (isSpeaking) {
                     gradient.addColorStop(0, '#6b2dff');
                     gradient.addColorStop(0.5, '#fbbf24');
                     gradient.addColorStop(1, '#6b2dff');
@@ -111,19 +120,19 @@ const FrequencyWave: React.FC<FrequencyWaveProps> = ({
 
             // ===== GLOWING CIRCLE =====
             ctx.shadowBlur = 50;
-            ctx.shadowColor = '#6b2dff';
+            ctx.shadowColor = mode === 'wake-word' ? '#fbbf24' : '#6b2dff';
             ctx.globalAlpha = 0.1;
 
             ctx.beginPath();
             ctx.arc(centerX, centerY, 100 + Math.sin(Date.now() * 0.003) * 10, 0, Math.PI * 2);
-            ctx.strokeStyle = '#6b2dff';
+            ctx.strokeStyle = mode === 'wake-word' ? '#fbbf24' : '#6b2dff';
             ctx.lineWidth = 2;
             ctx.stroke();
 
             ctx.shadowBlur = 30;
             ctx.beginPath();
             ctx.arc(centerX, centerY, 70, 0, Math.PI * 2);
-            ctx.strokeStyle = '#fbbf24';
+            ctx.strokeStyle = mode === 'wake-word' ? '#6b2dff' : '#fbbf24';
             ctx.stroke();
 
             // ===== STATUS TEXT =====
@@ -133,8 +142,10 @@ const FrequencyWave: React.FC<FrequencyWaveProps> = ({
             ctx.textAlign = 'center';
 
             let statusText = '';
-            if (!isActive) {
-                statusText = 'Say "Hey ANVI" to wake me up';
+            if (mode === 'wake-word') {
+                statusText = '🎤 Say "Hey Anvi" to wake me up';
+            } else if (!isActive) {
+                statusText = 'Assistant is sleeping';
             } else if (isListening) {
                 statusText = 'Listening...';
             } else if (isSpeaking) {
@@ -176,6 +187,13 @@ const FrequencyWave: React.FC<FrequencyWaveProps> = ({
 
             {/* Status Icons */}
             <div className="absolute bottom-20 left-1/2 transform -translate-x-1/2 flex gap-4">
+                {mode === 'wake-word' && (
+                    <div className="flex gap-2">
+                        <div className="w-2 h-2 bg-[#fbbf24] rounded-full animate-ping" />
+                        <div className="w-2 h-2 bg-[#6b2dff] rounded-full animate-ping animation-delay-200" />
+                        <div className="w-2 h-2 bg-[#fbbf24] rounded-full animate-ping animation-delay-400" />
+                    </div>
+                )}
                 {isListening && (
                     <div className="flex gap-2">
                         <div className="w-2 h-2 bg-[#6b2dff] rounded-full animate-ping" />

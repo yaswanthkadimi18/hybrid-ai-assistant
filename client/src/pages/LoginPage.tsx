@@ -5,7 +5,6 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { MicrophoneIcon, KeyIcon, PhoneIcon, LockClosedIcon } from '@heroicons/react/24/outline';
 import { useLoginMutation, useVoiceLoginMutation } from '../services/authApi';
-import { useVoiceRecognition } from '../hooks/useVoiceRecognition';
 import { useVoiceBiometrics } from '../hooks/useVoiceBiometrics';
 import { useAppDispatch } from '../store/store';
 import { setCredentials } from '../store/slices/authSlice';
@@ -28,7 +27,7 @@ const LoginPage: React.FC = () => {
     const [loginMethod, setLoginMethod] = useState<'password' | 'voice'>('password');
     const [phone, setPhone] = useState('');
     const [isRecording, setIsRecording] = useState(false);
-    const [wakeWordDetected, setWakeWordDetected] = useState(false);
+
     const mediaRecorderRef = useRef<MediaRecorder | null>(null);
 
     const { register, handleSubmit, formState: { errors } } = useForm<LoginFormData>({
@@ -40,53 +39,27 @@ const LoginPage: React.FC = () => {
 
     const { extractVoiceFeatures, startRecording, stopRecording } = useVoiceBiometrics();
 
-    const {
-        startListening,
-        stopListening,
-        isListening,
-        transcript,
-        error: voiceError,
-        resetWakeWord
-    } = useVoiceRecognition({
-        continuous: false,
-        wakeWord: 'hey anvi',
-        onWakeWordDetected: () => {
-            console.log('Wake word detected!');
-            setWakeWordDetected(true);
-            // Stop listening for wake word and start recording
-            stopListening();
-            startVoiceRecording();
-        },
-        onCommand: (command) => {
-            console.log('Command received:', command);
-            // This will be called with any speech after wake word
-        },
-    });
-
     const startVoiceRecording = async () => {
         if (!phone) {
             dispatch(showToast({
                 type: 'error',
                 message: 'Please enter your phone number first',
             }));
-            setWakeWordDetected(false);
             return;
         }
 
         try {
-            // Start recording actual voice
             const recorder = await startRecording();
             mediaRecorderRef.current = recorder;
             setIsRecording(true);
 
             dispatch(showToast({
                 type: 'info',
-                message: 'Recording your voice for verification... Speak clearly',
+                message: 'Recording your voice... Speak clearly',
             }));
 
-            // Record for 3 seconds
             setTimeout(async () => {
-                await stopVoiceRecording();
+                await stopVoiceRecording(recorder);
             }, 3000);
         } catch (error) {
             console.error('Failed to start recording:', error);
@@ -94,30 +67,20 @@ const LoginPage: React.FC = () => {
                 type: 'error',
                 message: 'Failed to start recording',
             }));
-            setWakeWordDetected(false);
         }
     };
 
-    const stopVoiceRecording = async () => {
+    const stopVoiceRecording = async (recorder: MediaRecorder) => {
         try {
-            if (!mediaRecorderRef.current) {
-                throw new Error('No recorder found');
-            }
-
             setIsRecording(false);
 
-            // Get the audio buffer
-            const audioBuffer = await stopRecording(mediaRecorderRef.current);
-            mediaRecorderRef.current = null;
+            const audioBuffer = await stopRecording(recorder);
 
             if (audioBuffer.byteLength === 0) {
                 throw new Error('No audio data recorded');
             }
 
-            // Extract voice features from the actual recording
             const voiceFeatures = await extractVoiceFeatures(audioBuffer);
-
-            // Perform voice login
             await handleVoiceLogin(voiceFeatures);
 
         } catch (error) {
@@ -126,8 +89,6 @@ const LoginPage: React.FC = () => {
                 type: 'error',
                 message: 'Failed to process voice recording',
             }));
-        } finally {
-            setWakeWordDetected(false);
         }
     };
 
@@ -149,23 +110,13 @@ const LoginPage: React.FC = () => {
     };
 
     const handleVoiceLogin = async (voiceFeatures: any) => {
-        if (!phone) {
-            dispatch(showToast({
-                type: 'error',
-                message: 'Phone number is required',
-            }));
-            return;
-        }
+        if (!phone) return;
 
         try {
-            console.log('Sending voice login request for phone:', phone);
-
             const response = await voiceLogin({
                 phone,
                 voiceFeatures
             }).unwrap();
-
-            console.log('Voice login response:', response);
 
             dispatch(setCredentials(response));
             dispatch(showToast({
@@ -189,58 +140,22 @@ const LoginPage: React.FC = () => {
                 type: 'error',
                 message: errorMessage,
             }));
-
-            // Reset states on error
-            setWakeWordDetected(false);
         }
-    };
-
-    const handleStartVoiceLogin = () => {
-        if (!phone) {
-            dispatch(showToast({
-                type: 'error',
-                message: 'Please enter your phone number first',
-            }));
-            return;
-        }
-
-        // Reset states
-        setWakeWordDetected(false);
-
-        // Start listening for wake word
-        startListening();
-        dispatch(showToast({
-            type: 'info',
-            message: 'Say "Hey ANVI" to begin voice login',
-        }));
-    };
-
-    const handleStopVoiceLogin = () => {
-        stopListening();
-        if (mediaRecorderRef.current && isRecording) {
-            // Stop recording if in progress
-            mediaRecorderRef.current.stop();
-            mediaRecorderRef.current = null;
-        }
-        setIsRecording(false);
-        setWakeWordDetected(false);
-        resetWakeWord();
     };
 
     return (
         <div className="min-h-screen flex items-center justify-center p-4">
-            <Card className="w-full max-w-md p-8">
+            <Card variant="glass" className="w-full max-w-md p-8">
                 <div className="text-center mb-8">
-                    <h1 className="text-4xl font-bold bg-gradient-to-r from-[#00d4ff] to-blue-500 bg-clip-text text-transparent">
+                    <h1 className="text-4xl font-bold bg-gradient-to-r from-[#6b2dff] to-[#8b5cf6] bg-clip-text text-transparent">
                         ANVI
                     </h1>
                     <p className="text-gray-400 mt-2">Your Neural Voice Interface</p>
                 </div>
 
-                {/* Login Method Toggle */}
                 <div className="flex gap-4 mb-8">
                     <Button
-                        variant={loginMethod === 'password' ? 'primary' : 'secondary'}
+                        variant={loginMethod === 'password' ? 'primary' : 'outline'}
                         onClick={() => setLoginMethod('password')}
                         leftIcon={<KeyIcon className="w-5 h-5" />}
                         className="flex-1"
@@ -248,7 +163,7 @@ const LoginPage: React.FC = () => {
                         Password
                     </Button>
                     <Button
-                        variant={loginMethod === 'voice' ? 'primary' : 'secondary'}
+                        variant={loginMethod === 'voice' ? 'primary' : 'outline'}
                         onClick={() => setLoginMethod('voice')}
                         leftIcon={<MicrophoneIcon className="w-5 h-5" />}
                         className="flex-1"
@@ -296,84 +211,37 @@ const LoginPage: React.FC = () => {
                             value={phone}
                             onChange={(e) => setPhone(e.target.value)}
                             leftIcon={<PhoneIcon className="w-5 h-5" />}
-                            disabled={isListening || isRecording}
                         />
 
                         <div className="text-center">
-                            {!isListening && !isRecording && !wakeWordDetected ? (
-                                <Button
-                                    onClick={handleStartVoiceLogin}
-                                    variant="primary"
-                                    size="lg"
-                                    leftIcon={<MicrophoneIcon className="w-5 h-5" />}
-                                    disabled={voiceLoading || !phone}
-                                    className="relative"
-                                >
-                                    Start Voice Login
-                                </Button>
-                            ) : (
-                                <Button
-                                    onClick={handleStopVoiceLogin}
-                                    variant="danger"
-                                    size="lg"
-                                    leftIcon={<MicrophoneIcon className="w-5 h-5" />}
-                                    className="relative"
-                                    disabled={voiceLoading}
-                                >
-                                    {voiceLoading ? 'Verifying...' : isRecording ? 'Recording...' : 'Stop'}
-                                </Button>
-                            )}
+                            <Button
+                                onClick={startVoiceRecording}
+                                variant="primary"
+                                size="lg"
+                                leftIcon={<MicrophoneIcon className="w-5 h-5" />}
+                                disabled={voiceLoading || isRecording || !phone}
+                                className="relative"
+                            >
+                                {isRecording ? 'Recording...' : voiceLoading ? 'Verifying...' : 'Start Voice Login'}
+                            </Button>
 
-                            {/* Voice Visualizer */}
-                            {(isListening || isRecording) && (
+                            {isRecording && (
                                 <div className="mt-6">
-                                    <VoiceVisualizer
-                                        isListening={isListening || isRecording}
-                                    />
+                                    <VoiceVisualizer isListening={true} />
                                 </div>
                             )}
 
-                            {/* Status Messages */}
                             <p className="mt-4 text-sm text-gray-400">
-                                {voiceLoading && 'Verifying your voice...'}
-                                {!voiceLoading && isListening && !wakeWordDetected && 'Listening for "Hey ANVI"...'}
-                                {!voiceLoading && wakeWordDetected && isRecording && 'Recording your voice for verification...'}
-                                {!voiceLoading && !isListening && !isRecording && !wakeWordDetected && 'Click the button and speak to login with your voice'}
+                                {isRecording ? 'Recording... Speak clearly' : 'Click the button and speak to login'}
                             </p>
                         </div>
-
-                        {/* Wake Word Status */}
-                        {wakeWordDetected && !isRecording && !voiceLoading && (
-                            <div className="p-3 bg-green-500/10 rounded-lg">
-                                <p className="text-sm text-green-400 text-center">
-                                    ✓ "Hey ANVI" detected! Recording...
-                                </p>
-                            </div>
-                        )}
-
-                        {/* Transcript Display */}
-                        {transcript && (
-                            <div className="p-3 bg-white/5 rounded-lg">
-                                <p className="text-sm text-gray-300">
-                                    <span className="text-[#00d4ff]">Heard: </span>
-                                    "{transcript}"
-                                </p>
-                            </div>
-                        )}
-
-                        {/* Error Display */}
-                        {voiceError && (
-                            <div className="p-3 bg-red-500/10 rounded-lg">
-                                <p className="text-sm text-red-400">{voiceError}</p>
-                            </div>
-                        )}
                     </div>
                 )}
 
                 <div className="mt-6 text-center">
                     <Link
                         to="/register"
-                        className="text-[#00d4ff] hover:underline text-sm"
+                        className="text-[#6b2dff] hover:text-[#8b5cf6] transition-colors text-sm"
                     >
                         New user? Register here
                     </Link>
