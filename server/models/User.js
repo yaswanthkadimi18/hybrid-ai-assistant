@@ -8,7 +8,7 @@ const userSchema = new mongoose.Schema({
         trim: true
     },
     phone: {
-        type: String,
+        type: String1,
         required: true,
         unique: true,
         trim: true
@@ -16,7 +16,7 @@ const userSchema = new mongoose.Schema({
     password: {
         type: String,
         required: function () {
-            return !this.voiceOnly; // Password required if not voice-only user
+            return !this.voiceOnly;
         }
     },
     voiceOnly: {

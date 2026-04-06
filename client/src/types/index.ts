@@ -2,7 +2,7 @@
 export interface User {
     id: string;
     name: string;
-    phone: string;
+    phone: number;
     isVoiceEnrolled: boolean;
     voicePrintId?: string;
     preferences: UserPreferences;
@@ -31,7 +31,7 @@ export interface VoiceLoginCredentials {
 
 export interface RegisterData {
     name: string;
-    phone: string;
+    phone: number;
     password: string;
     confirmPassword?: string; // Make it optional
 }
@@ -59,7 +59,7 @@ export interface AudioSample {
 }
 
 export interface VoiceEnrollmentData {
-    phone: string;
+    phone: number;
     name: string;
     voiceFeatures: VoiceFeatures;
     samples: AudioSample[];

@@ -8,7 +8,7 @@ const voicePrintSchema = new mongoose.Schema({
         unique: true
     },
     voiceFeatures: {
-        type: Array,
+        type: mongoose.Schema.Types.Mixed,
         required: true
     },
     samples: [{

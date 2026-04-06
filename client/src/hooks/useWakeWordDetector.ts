@@ -98,6 +98,8 @@ export const useWakeWordDetector = ({
 
     }, [wakeWord, onWakeWordDetected]);
 
+    
+
     const stopListening = () => {
         shouldRestartRef.current = false;
         recognitionRef.current?.stop();

@@ -3,7 +3,6 @@ import { useNavigate } from "react-router-dom";
 
 import {
     ArrowLeftIcon,
-    MicrophoneIcon,
     WifiIcon,
     SignalSlashIcon,
     PowerIcon,
@@ -11,7 +10,6 @@ import {
     CommandLineIcon,
     ClockIcon,
     CalendarIcon,
-    ChatBubbleLeftRightIcon,
     ComputerDesktopIcon,
     DocumentTextIcon,
     SpeakerWaveIcon,
@@ -38,11 +36,91 @@ import Card from "../components/ui/Card";
 import Button from "../components/ui/Button";
 import { theme } from "../styles/theme";
 
+interface FrequencyVisualizationProps {
+    audioFrequency: number[]
+    showWaveform: boolean
+}
+
+const FrequencyVisualization = ({ audioFrequency, showWaveform }: FrequencyVisualizationProps) => {
+    const bars = 40;
+    const frequencies = audioFrequency.length ? audioFrequency : Array(bars).fill(0);
+
+    return (
+        <div className="relative w-full max-w-3xl mx-auto mb-8">
+            {/* Glow effect behind frequency bars */}
+            <div
+                className="absolute inset-0 blur-3xl opacity-30"
+                style={{
+                    background: `linear-gradient(180deg, ${theme.colors.purple.vibrant} 0%, transparent 100%)`
+                }}
+            />
+
+            {/* Frequency bars container */}
+            <div className="relative flex items-center justify-center gap-[3px] h-32">
+                {frequencies.slice(0, bars).map((level, i) => {
+                    const position = i / bars;
+                    const waveEffect = Math.sin(position * Math.PI * 2) * 0.3 + 0.7;
+                    const height = showWaveform ?
+                        Math.max(4, level * 80 * waveEffect) :
+                        Math.max(2, Math.sin(position * Math.PI) * 10);
+
+                    const barColor = showWaveform
+                        ? `linear-gradient(180deg, ${theme.colors.purple.vibrant}, ${theme.colors.purple.soft})`
+                        : `linear-gradient(180deg, ${theme.colors.dark.mediumGray}, ${theme.colors.dark.lightGray})`;
+
+                    return (
+                        <div
+                            key={i}
+                            className="relative group"
+                            style={{
+                                height: '100%',
+                                display: 'flex',
+                                alignItems: 'flex-end',
+                            }}
+                        >
+                            <div
+                                className="w-1.5 rounded-t-full transition-all duration-75"
+                                style={{
+                                    height: `${height}px`,
+                                    background: barColor,
+                                    opacity: showWaveform ? 0.8 + (level * 0.2) : 0.3,
+                                    boxShadow: showWaveform ? `0 0 10px ${theme.colors.purple.glow}` : 'none',
+                                }}
+                            />
+
+                            {showWaveform && level > 0.3 && (
+                                <div
+                                    className="absolute -top-1 left-1/2 transform -translate-x-1/2 w-1 h-1 rounded-full animate-ping"
+                                    style={{
+                                        background: theme.colors.purple.vibrant,
+                                        opacity: level * 0.8,
+                                    }}
+                                />
+                            )}
+                        </div>
+                    );
+                })}
+            </div>
+
+            {/* Voice activity indicator */}
+            {showWaveform && (
+                <div className="absolute -bottom-6 left-1/2 transform -translate-x-1/2 flex items-center gap-2">
+                    <div className="flex gap-1">
+                        <div className="w-1 h-1 rounded-full bg-green-500 animate-pulse" />
+                        <div className="w-1 h-1 rounded-full bg-green-500 animate-pulse delay-75" />
+                        <div className="w-1 h-1 rounded-full bg-green-500 animate-pulse delay-150" />
+                    </div>
+                    <span className="text-xs text-purple-400/70">Voice detected</span>
+                </div>
+            )}
+        </div>
+    );
+};
+
 const VoiceAssistantPage: React.FC = () => {
     const navigate = useNavigate();
     const dispatch = useAppDispatch();
     const user = useAppSelector((state) => state.auth.user);
-    const savedCommands = useAppSelector((state) => state.voice.commands);
     const isAwake = useAppSelector((state) => state.voice.isAwake);
     const isSleeping = useAppSelector((state) => state.voice.isSleeping);
     const assistantText = useAppSelector((state) => state.voice.assistantText);
@@ -53,8 +131,7 @@ const VoiceAssistantPage: React.FC = () => {
     const [audioFrequency, setAudioFrequency] = useState<number[]>([]);
     const [noiseGate, setNoiseGate] = useState(0.01); // Lowered threshold
     const [isMuted, setIsMuted] = useState(false);
-    const [showWaveform, setShowWaveform] = useState(false);
-    const [debugWakeWord, setDebugWakeWord] = useState<string>(""); // For debugging
+    const [showWaveform, setShowWaveform] = useState(false);// For debugging
 
     const sleepTimerRef = useRef<NodeJS.Timeout | null>(null);
     const audioContextRef = useRef<AudioContext | null>(null);
@@ -179,7 +256,6 @@ const VoiceAssistantPage: React.FC = () => {
 
     const wakeUp = useCallback(() => {
         if (!isAwake || isSleeping) {
-            console.log("🚀 Waking up ANVI!");
             dispatch(setIsAwake(true));
             dispatch(setIsSleeping(false));
             resetSleepTimer();
@@ -191,7 +267,7 @@ const VoiceAssistantPage: React.FC = () => {
                 clearTimeout(wakeWordTimeoutRef.current);
             }
 
-            speak("Hello. I am Anvi. How can I help you?");
+            speak("Hello. I am Ammai. How can I help you?");
         }
     }, [isAwake, isSleeping, dispatch, resetSleepTimer, setupAudioAnalyzer]);
 
@@ -220,19 +296,17 @@ const VoiceAssistantPage: React.FC = () => {
                 SpeechRecognition.startListening({
                     continuous: true,
                     interimResults: true,
-                    language: "en-US",
-                });
-                console.log("🎤 Microphone started");
+                    language: "en-IN", // ← change from en-US to en-IN
+                })
             } catch (error) {
-                console.error("Failed to start microphone:", error);
+                console.error("Failed to start microphone:", error)
             }
-        };
+        }
 
         const timer = setTimeout(startListening, 1000);
 
         const interval = setInterval(() => {
             if (!listening) {
-                console.log("🔄 Restarting microphone...");
                 try {
                     startListening();
                 } catch (error) {
@@ -252,21 +326,22 @@ const VoiceAssistantPage: React.FC = () => {
     useEffect(() => {
         const text = (transcript + " " + interimTranscript).toLowerCase().trim();
 
-        // Debug: Show what's being heard
-        if (text.length > 0) {
-            setDebugWakeWord(text);
-            console.log("👂 Heard:", text);
-            console.log("🎚️ Audio level:", audioLevel);
-            console.log("😴 Is sleeping:", isSleeping);
-            console.log("🔊 Show waveform:", showWaveform);
-        }
+        if (window.speechSynthesis.speaking) return
+
+        if (text.length < 4) return
 
         // Check for wake word - regardless of audio level for testing
-        if (text.includes("hey anvi") || text.includes("hey anvi") || text.includes("hai anvi")) {
-            console.log("🎯 WAKE WORD DETECTED! Text:", text);
+        if (text.includes("hey anvi") ||
+            text.includes("hai anvi") ||
+            text.includes("hey ammai") ||
+            text.includes("hi ammai") ||
+            text.includes("hi amma") ||
+            text.includes("hey amma") ||
+            text.includes("hi am i") ||
+            text.includes("hey am i") ||  // ← add this too
+            text.includes("hai am i")) {
 
             if (isSleeping) {
-                console.log("🔊 Waking up from sleep mode");
                 wakeUp();
                 setTimeout(() => {
                     resetTranscript();
@@ -275,7 +350,6 @@ const VoiceAssistantPage: React.FC = () => {
             }
 
             if (!isAwake && !isSleeping) {
-                console.log("🔊 Waking up from standby");
                 wakeUp();
                 setTimeout(() => {
                     resetTranscript();
@@ -294,14 +368,13 @@ const VoiceAssistantPage: React.FC = () => {
         if (!isAwake) return;
         if (!finalTranscript) return;
 
+        if (window.speechSynthesis.speaking) return
+
         const command = finalTranscript.toLowerCase().trim();
         if (command.length < 3) return;
 
-        console.log("📝 Processing command:", command);
-
         const now = Date.now();
         if (command === lastProcessedCommandRef.current && now - lastProcessTimeRef.current < 2000) {
-            console.log("⏭️ Skipping duplicate command");
             return;
         }
 
@@ -341,30 +414,40 @@ const VoiceAssistantPage: React.FC = () => {
             }
             speak(`Opening ${appName}`);
         } catch (error) {
-            console.error("Failed to open application:", error);
             speak(`Sorry, I couldn't open ${appName}.`);
         }
     };
 
     /* SPEAK FUNCTION */
     const speak = (text: string) => {
-        if (isMuted) return;
+        if (isMuted) return
 
         if (window.speechSynthesis.speaking) {
-            window.speechSynthesis.cancel();
+            window.speechSynthesis.cancel()
         }
 
-        const utter = new SpeechSynthesisUtterance(text);
-        utter.rate = user?.preferences?.voiceSpeed || 1;
-        utter.pitch = user?.preferences?.voicePitch || 1;
-        utter.onstart = () => dispatch(setAssistantText(text));
+        // ✅ Stop listening while speaking
+        SpeechRecognition.stopListening()
+
+        const utter = new SpeechSynthesisUtterance(text)
+        utter.rate = user?.preferences?.voiceSpeed || 1
+        utter.pitch = user?.preferences?.voicePitch || 1
+        utter.onstart = () => dispatch(setAssistantText(text))
         utter.onend = () => {
             setTimeout(() => {
-                dispatch(setAssistantText(""));
-            }, 3000);
-        };
-        window.speechSynthesis.speak(utter);
-    };
+                dispatch(setAssistantText(""))
+                // ✅ Resume listening after speaking
+                SpeechRecognition.startListening({
+                    continuous: true,
+                    interimResults: true,
+                    language: "en-IN"
+                })
+                // ✅ Clear transcript to avoid processing ANVI's own words
+                resetTranscript()
+            }, 500)
+        }
+        window.speechSynthesis.speak(utter)
+    }
 
     /* PROCESS COMMAND */
     const processCommand = async (command: string) => {
@@ -408,7 +491,9 @@ const VoiceAssistantPage: React.FC = () => {
             return;
         }
 
-        if (command.includes("time") && !command.includes("what") && !command.includes("tell")) {
+        if (command.includes("time") ||
+            command.includes("what is the time") ||
+            command.includes("current time")) {
             const timeString = `The time is ${new Date().toLocaleTimeString()}`;
             speak(timeString);
             dispatch(saveCommand({
@@ -419,7 +504,9 @@ const VoiceAssistantPage: React.FC = () => {
             return;
         }
 
-        if (command.includes("date") && !command.includes("what") && !command.includes("tell")) {
+        if (command.includes("date") ||
+            command.includes("what date") ||
+            command.includes("today's date")) {
             const dateString = `Today is ${new Date().toDateString()}`;
             speak(dateString);
             dispatch(saveCommand({
@@ -469,6 +556,29 @@ const VoiceAssistantPage: React.FC = () => {
             return;
         }
 
+        if (command.includes("open camera")) {
+            // For web — open browser camera
+            window.open("https://webcamtests.com", "_blank")
+            speak("Opening camera")
+            return
+        }
+
+        if (command.includes("open gallery") || command.includes("open photos")) {
+            // For web — open file picker
+            const input = document.createElement('input')
+            input.type = 'file'
+            input.accept = 'image/*'
+            input.click()
+            speak("Opening gallery")
+            return
+        }
+
+        if (command.includes("play music")) {
+            window.open("https://open.spotify.com", "_blank")
+            speak("Opening music player")
+            return
+        }
+
         if (isOnline) {
             setIsProcessing(true);
 
@@ -487,7 +597,6 @@ const VoiceAssistantPage: React.FC = () => {
                     }));
                 }
             } catch (error) {
-                console.error("AI response failed:", error);
                 const errorMessage = "Sorry, I couldn't connect to the AI service. Please try again.";
                 speak(errorMessage);
                 dispatch(saveCommand({
@@ -499,7 +608,7 @@ const VoiceAssistantPage: React.FC = () => {
                 setIsProcessing(false);
             }
         } else {
-            const fallbackResponse = "I'm offline. Try asking for time, date, or to open an application.";
+            const fallbackResponse = "I'm offline. I can help with time, date, open files, camera, gallery or music."
             speak(fallbackResponse);
             dispatch(saveCommand({
                 ...newCommand,
@@ -521,83 +630,6 @@ const VoiceAssistantPage: React.FC = () => {
             SpeechRecognition.stopListening();
         };
     }, []);
-
-    /* FREQUENCY VISUALIZATION COMPONENT */
-    const FrequencyVisualization = () => {
-        const bars = 40;
-        const frequencies = audioFrequency.length ? audioFrequency : Array(bars).fill(0);
-
-        return (
-            <div className="relative w-full max-w-3xl mx-auto mb-8">
-                {/* Glow effect behind frequency bars */}
-                <div
-                    className="absolute inset-0 blur-3xl opacity-30"
-                    style={{
-                        background: `linear-gradient(180deg, ${theme.colors.purple.vibrant} 0%, transparent 100%)`
-                    }}
-                />
-
-                {/* Frequency bars container */}
-                <div className="relative flex items-center justify-center gap-[3px] h-32">
-                    {frequencies.slice(0, bars).map((level, i) => {
-                        const position = i / bars;
-                        const waveEffect = Math.sin(position * Math.PI * 2) * 0.3 + 0.7;
-                        const height = showWaveform ?
-                            Math.max(4, level * 80 * waveEffect) :
-                            Math.max(2, Math.sin(position * Math.PI) * 10);
-
-                        const barColor = showWaveform
-                            ? `linear-gradient(180deg, ${theme.colors.purple.vibrant}, ${theme.colors.purple.soft})`
-                            : `linear-gradient(180deg, ${theme.colors.dark.mediumGray}, ${theme.colors.dark.lightGray})`;
-
-                        return (
-                            <div
-                                key={i}
-                                className="relative group"
-                                style={{
-                                    height: '100%',
-                                    display: 'flex',
-                                    alignItems: 'flex-end',
-                                }}
-                            >
-                                <div
-                                    className="w-1.5 rounded-t-full transition-all duration-75"
-                                    style={{
-                                        height: `${height}px`,
-                                        background: barColor,
-                                        opacity: showWaveform ? 0.8 + (level * 0.2) : 0.3,
-                                        boxShadow: showWaveform ? `0 0 10px ${theme.colors.purple.glow}` : 'none',
-                                    }}
-                                />
-
-                                {showWaveform && level > 0.3 && (
-                                    <div
-                                        className="absolute -top-1 left-1/2 transform -translate-x-1/2 w-1 h-1 rounded-full animate-ping"
-                                        style={{
-                                            background: theme.colors.purple.vibrant,
-                                            opacity: level * 0.8,
-                                        }}
-                                    />
-                                )}
-                            </div>
-                        );
-                    })}
-                </div>
-
-                {/* Voice activity indicator */}
-                {showWaveform && (
-                    <div className="absolute -bottom-6 left-1/2 transform -translate-x-1/2 flex items-center gap-2">
-                        <div className="flex gap-1">
-                            <div className="w-1 h-1 rounded-full bg-green-500 animate-pulse" />
-                            <div className="w-1 h-1 rounded-full bg-green-500 animate-pulse delay-75" />
-                            <div className="w-1 h-1 rounded-full bg-green-500 animate-pulse delay-150" />
-                        </div>
-                        <span className="text-xs text-purple-400/70">Voice detected</span>
-                    </div>
-                )}
-            </div>
-        );
-    };
 
     return (
         <div
@@ -673,8 +705,8 @@ const VoiceAssistantPage: React.FC = () => {
                         {/* Online Status */}
                         <div
                             className={`flex items-center gap-2 px-4 py-1.5 rounded-full backdrop-blur-xl border transition-all ${isOnline
-                                    ? 'bg-green-500/10 text-green-400 border-green-500/30'
-                                    : 'bg-yellow-500/10 text-yellow-400 border-yellow-500/30'
+                                ? 'bg-green-500/10 text-green-400 border-green-500/30'
+                                : 'bg-yellow-500/10 text-yellow-400 border-yellow-500/30'
                                 }`}
                             style={{ borderColor: isOnline ? theme.colors.accent.success : theme.colors.accent.warning }}
                         >
@@ -726,14 +758,10 @@ const VoiceAssistantPage: React.FC = () => {
                 <div className="text-center space-y-6 max-w-4xl mx-auto px-4">
 
                     {/* Frequency Visualization */}
-                    <FrequencyVisualization />
-
-                    {/* Debug: Show what's being heard (remove in production) */}
-                    {debugWakeWord && (
-                        <div className="text-xs text-purple-400/50 bg-black/20 p-2 rounded-full max-w-md mx-auto">
-                            Heard: "{debugWakeWord}"
-                        </div>
-                    )}
+                    <FrequencyVisualization
+                        audioFrequency={audioFrequency}
+                        showWaveform={showWaveform}
+                    />
 
                     {/* Status Message with Purple Theme */}
                     <h2 className="text-3xl font-light mt-4 animate-fade-in"

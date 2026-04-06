@@ -15,6 +15,7 @@
     "axios": "^1.13.6",
     "clsx": "^2.1.1",
     "framer-motion": "^10.18.0",
+    "meyda": "^5.6.3",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "react-hook-form": "^7.48.2",
@@ -30,6 +31,7 @@
     "zod": "^3.22.4"
   },
   "devDependencies": {
+    "@types/meyda": "^5.3.0",
     "@types/react": "^18.2.45",
     "@types/react-dom": "^18.2.18",
     "@types/react-speech-recognition": "^3.9.6",

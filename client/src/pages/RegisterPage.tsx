@@ -15,7 +15,7 @@ import VoiceVisualizer from '../components/voice/VoiceVisualizer';
 
 const registerSchema = z.object({
     name: z.string().min(2, 'Name must be at least 2 characters'),
-    phone: z.string().min(10, 'Phone number must be at least 10 digits'),
+    phone: z.number(),
     password: z.string().min(6, 'Password must be at least 6 characters'),
     confirmPassword: z.string(),
 }).refine((data) => data.password === data.confirmPassword, {
@@ -170,7 +170,18 @@ const RegisterPage: React.FC = () => {
             const voiceFeaturesArray = await Promise.all(voiceFeaturesPromises);
 
             // Use the first sample's features for simplicity
-            const voiceFeatures = voiceFeaturesArray[0];
+            // Average all 3 samples for better accuracy
+            const averageMfcc = voiceFeaturesArray[0].mfcc.map((_, i) =>
+                voiceFeaturesArray.reduce((sum, f) => sum + f.mfcc[i], 0) / voiceFeaturesArray.length
+            )
+
+            const voiceFeatures = {
+                mfcc: averageMfcc,
+                energy: voiceFeaturesArray.reduce((sum, f) => sum + f.energy, 0) / voiceFeaturesArray.length,
+                zeroCrossingRate: voiceFeaturesArray.reduce((sum, f) => sum + f.zeroCrossingRate, 0) / voiceFeaturesArray.length,
+                pitch: 0,
+                timestamp: Date.now()
+            }
 
             // Convert audio buffers to base64 for sending to backend
             const samplesForBackend = await Promise.all(currentSamples.map(async (buffer) => {

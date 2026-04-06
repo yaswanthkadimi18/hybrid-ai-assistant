@@ -150,7 +150,7 @@ const LoginPage: React.FC = () => {
                     <h1 className="text-4xl font-bold bg-gradient-to-r from-[#6b2dff] to-[#8b5cf6] bg-clip-text text-transparent">
                         ANVI
                     </h1>
-                    <p className="text-gray-400 mt-2">Your Neural Voice Interface</p>
+                    <p className="text-gray-400 mt-2">Artificial Neural Voice Interface</p>
                 </div>
 
                 <div className="flex gap-4 mb-8">

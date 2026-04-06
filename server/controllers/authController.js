@@ -10,6 +10,14 @@ const generateToken = (user) => {
     );
 };
 
+const cosineSimilarity = (a, b) => {
+    const dotProduct = a.reduce((sum, val, i) => sum + val * b[i], 0)
+    const magnitudeA = Math.sqrt(a.reduce((sum, val) => sum + val * val, 0))
+    const magnitudeB = Math.sqrt(b.reduce((sum, val) => sum + val * val, 0))
+    return dotProduct / (magnitudeA * magnitudeB)
+}
+
+
 // Register with password
 exports.register = async (req, res) => {
     try {
@@ -201,10 +209,16 @@ exports.voiceLogin = async (req, res) => {
             });
         }
 
-        // Here you would implement actual voice matching
-        // For now, we'll simulate verification
-        const confidence = 0.95; // This should be calculated
-        const verified = confidence > (voicePrint.confidenceThreshold || 0.8);
+
+        const storedMfcc = voicePrint.voiceFeatures.mfcc
+        const newMfcc = voiceFeatures.mfcc
+
+        console.log('storedMfcc:', storedMfcc)
+        console.log('newMfcc:', newMfcc)
+
+
+        const confidence = cosineSimilarity(storedMfcc, newMfcc)
+        const verified = confidence > (voicePrint.confidenceThreshold || 0.8)
 
         if (!verified) {
             return res.status(401).json({
@@ -320,10 +334,16 @@ exports.verifyVoice = async (req, res) => {
             });
         }
 
-        // Here you would implement actual voice feature matching
-        // For now, we'll simulate verification
-        const confidence = 0.95; // This should be calculated
-        const verified = confidence > (voicePrint.confidenceThreshold || 0.8);
+        const storedMfcc = voicePrint.voiceFeatures.mfcc
+        const newMfcc = voiceFeatures.mfcc
+
+        console.log('storedMfcc:', storedMfcc)
+        console.log('storedMfcc length:', storedMfcc?.length)
+        console.log('newMfcc length:', newMfcc?.length)
+        const confidence = cosineSimilarity(storedMfcc, newMfcc)
+        const verified = confidence > (voicePrint.confidenceThreshold || 0.8)
+
+
 
         if (verified) {
             voicePrint.lastVerified = new Date();

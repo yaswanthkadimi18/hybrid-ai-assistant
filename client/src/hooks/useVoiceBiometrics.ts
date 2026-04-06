@@ -1,11 +1,14 @@
 import { useState, useCallback, useRef } from 'react';
+import Meyda from 'meyda';
+
+
 
 interface VoiceFeatures {
-    mfcc: number[];
-    pitch: number;
-    energy: number;
-    zeroCrossingRate: number;
-    timestamp?: number;
+    mfcc: number[]
+    pitch: number
+    energy: number
+    zeroCrossingRate: number
+    timestamp?: number
 }
 
 interface VoiceVerificationResult {
@@ -34,15 +37,25 @@ export const useVoiceBiometrics = (): UseVoiceBiometricsReturn => {
     const analyserRef = useRef<AnalyserNode | null>(null);
     const animationFrameRef = useRef<number>();
 
-    const extractVoiceFeatures = useCallback(async (audioBuffer: ArrayBuffer): Promise<VoiceFeatures> => {
-        // This is a simplified version - in production, use actual voice biometrics library
+    const extractVoiceFeatures = useCallback(async (audioBuffer: ArrayBuffer) => {
+
+        const audioContext = new AudioContext();
+        const decoded = await audioContext.decodeAudioData(audioBuffer);
+        const audioData = decoded.getChannelData(0);
+        const bufferSize = 512
+        const audioSlice = Float32Array.from(audioData.slice(0, bufferSize))
+        const features = Meyda.extract(['mfcc', 'energy', 'zcr'], audioSlice);
+
+        await audioContext.close()
+
         return {
-            mfcc: Array(13).fill(0).map(() => Math.random()),
-            pitch: Math.random() * 200 + 50,
-            energy: Math.random(),
-            zeroCrossingRate: Math.random(),
-            timestamp: Date.now(),
-        };
+            mfcc: features?.mfcc ?? [],           // if undefined → empty array
+            pitch: 0,
+            energy: features?.energy ?? 0,        // if undefined → 0
+            zeroCrossingRate: features?.zcr ?? 0, // if undefined → 0
+            timestamp: Date.now()
+        }
+
     }, []);
 
     const startRecording = useCallback(async (): Promise<MediaRecorder> => {
@@ -167,17 +180,33 @@ export const useVoiceBiometrics = (): UseVoiceBiometricsReturn => {
         storedFeatures: VoiceFeatures,
         newFeatures: VoiceFeatures
     ): Promise<VoiceVerificationResult> => {
-        // Simplified verification - in production use proper algorithm
-        const similarity = 0.95;
-        const threshold = 0.8;
 
+        // Step 1 - Get MFCC arrays from both
+        const storedMfcc = storedFeatures.mfcc
+    const newMfcc = newFeatures.mfcc
+
+    // Step 2 - Calculate cosine similarity
+    const cosineSimilarity = (a: number[], b: number[]) => {
+            const dotProduct = a.reduce((sum, val, i) => sum + val * b[i], 0)
+            const magnitudeA = Math.sqrt(a.reduce((sum, val) => sum + val * val, 0))
+            const magnitudeB = Math.sqrt(b.reduce((sum, val) => sum + val * val, 0))
+            return dotProduct / (magnitudeA * magnitudeB)
+        }
+
+        // Step 3 - Calculate similarity score
+        const similarity = cosineSimilarity(newMfcc, storedMfcc)
+
+        // Step 4 - Set threshold
+        const threshold = 0.8
+
+        // Step 5 - Return result
         return {
             success: similarity > threshold,
             confidence: similarity,
-            message: similarity > threshold ? 'Voice verified' : 'Voice verification failed',
-            threshold,
-        };
-    }, []);
+            message: similarity > threshold ? 'same person' : 'different person',
+            threshold
+        }
+    }, [])
 
     return {
         isRecording,
