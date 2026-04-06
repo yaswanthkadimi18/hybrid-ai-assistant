@@ -1,0 +1,58 @@
+.anvi-container {
+
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    position: fixed;
+    bottom: 40px;
+    right: 40px;
+    z-index: 1000;
+
+}
+
+.anvi-orb {
+
+    width: 90px;
+    height: 90px;
+    border-radius: 50%;
+    background: #1e1e1e;
+    cursor: pointer;
+    transition: all .4s ease;
+    box-shadow: 0 0 10px rgba(0, 0, 0, 0.3);
+
+}
+
+.anvi-orb.awake {
+
+    background: #6b2dff;
+    animation: anviPulse 1.5s infinite;
+    box-shadow: 0 0 40px #6b2dff;
+
+}
+
+@keyframes anviPulse {
+
+    0% {
+        transform: scale(1);
+    }
+
+    50% {
+        transform: scale(1.15);
+    }
+
+    100% {
+        transform: scale(1);
+    }
+
+}
+
+.anvi-text {
+
+    margin-top: 10px;
+    font-size: 14px;
+    color: #ccc;
+    text-align: center;
+    max-width: 200px;
+
+}
